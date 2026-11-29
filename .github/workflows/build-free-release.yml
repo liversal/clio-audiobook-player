@@ -1,15 +1,22 @@
 name: Build Signed Free Release APK
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: signed-free-release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
@@ -20,15 +27,15 @@ jobs:
       - name: Prepare personal signing key
         shell: bash
         env:
-          SIGNING_KEY: \${{ secrets.SIGNING_KEY || vars.SIGNING_KEY }}
-          KEY_ALIAS: \${{ secrets.ALIAS || vars.ALIAS }}
-          KEY_PASSWORD: \${{ secrets.KEY_PASSWORD || vars.KEY_PASSWORD }}
-          STORE_PASSWORD: \${{ secrets.KEY_STORE_PASSWORD || vars.KEY_STORE_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY || vars.SIGNING_KEY }}
+          KEY_ALIAS: ${{ secrets.ALIAS || vars.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || vars.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD || vars.KEY_STORE_PASSWORD }}
         run: |
           set -euo pipefail
 
           for name in SIGNING_KEY KEY_ALIAS KEY_PASSWORD STORE_PASSWORD; do
-            value="\${!name}"
+            value="${!name}"
             if [[ -z "$value" ]]; then
               echo "::error::Missing GitHub Actions secret or variable for $name."
               exit 1
@@ -41,18 +48,39 @@ jobs:
           printf '%s' "$SIGNING_KEY" | base64 --decode > signing/signing.keystore
           test -s signing/signing.keystore
 
-          keytool -list -keystore signing/signing.keystore -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null 2>&1
+          keytool -list \
+            -keystore signing/signing.keystore \
+            -storepass "$STORE_PASSWORD" \
+            -alias "$KEY_ALIAS" >/dev/null
 
           python3 - <<'PY'
           import os
           from pathlib import Path
 
-          def escape_property(value):
-              value = value.encode("unicode_escape").decode("ascii")
-              value = value.replace("=", "\\=").replace(":", "\\:").replace("#", "\\#").replace("!", "\\!")
-              if value.startswith(" "):
-                  value = "\\" + value
-              return value
+          def escape_property(value: str) -> str:
+              escaped = []
+              for character in value:
+                  codepoint = ord(character)
+                  if character == "\\":
+                      escaped.append("\\\\")
+                  elif character == "\t":
+                      escaped.append("\\t")
+                  elif character == "\n":
+                      escaped.append("\\n")
+                  elif character == "\r":
+                      escaped.append("\\r")
+                  elif character == "\f":
+                      escaped.append("\\f")
+                  elif character in "=:#!" or character == " ":
+                      escaped.append("\\" + character)
+                  elif codepoint < 0x20 or codepoint > 0x7e:
+                      encoded = character.encode("utf-16-be")
+                      for offset in range(0, len(encoded), 2):
+                          unit = int.from_bytes(encoded[offset:offset + 2], "big")
+                          escaped.append(f"\\u{unit:04x}")
+                  else:
+                      escaped.append(character)
+              return "".join(escaped)
 
           values = {
               "STORE_PASSWORD": os.environ["STORE_PASSWORD"],
@@ -72,15 +100,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="$(find app/build/outputs/apk/free/release -maxdepth 1 -name '*.apk' -print -quit)"
-          test -n "$APK"
-          apksigner verify --verbose "$APK"
+          APK="$(find app/build/outputs/apk/free/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          if [[ -z "$APK" ]]; then
+            echo "::error::Gradle completed but no Free Release APK was found."
+            exit 1
+          fi
+          BUILD_TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$APK"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v7
         with:
           name: clio-free-release-signed
-          path: app/build/outputs/apk/free/release/*.apk
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error
           retention-days: 14
 
