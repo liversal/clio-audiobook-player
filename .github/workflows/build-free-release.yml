@@ -1,0 +1,100 @@
+name: Build Signed Free Release APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up build environment
+        uses: ./.github/actions/build_setup
+
+      - name: Prepare personal signing key
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY || vars.SIGNING_KEY }}
+          KEY_ALIAS: ${{ secrets.ALIAS || vars.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || vars.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD || vars.KEY_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          for name in SIGNING_KEY KEY_ALIAS KEY_PASSWORD STORE_PASSWORD; do
+            value="${!name}"
+            if [[ -z "$value" ]]; then
+              echo "::error::Missing GitHub Actions secret or variable for $name (map it to SIGNING_KEY, ALIAS, KEY_PASSWORD or KEY_STORE_PASSWORD)."
+              exit 1
+            fi
+            echo "::add-mask::$value"
+          done
+
+          mkdir -p signing
+          chmod 700 signing
+          printf '%s' "$SIGNING_KEY" | base64 --decode > signing/signing.keystore
+          test -s signing/signing.keystore
+
+          keytool -list -keystore signing/signing.keystore -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null 2>&1
+
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          def escape_property(value: str) -> str:
+              escaped = []
+              for index, character in enumerate(value):
+                  codepoint = ord(character)
+                  if character == "\\\\":
+                      escaped.append("\\\\\\\\")
+                  elif character == "\\t":
+                      escaped.append("\\\\t")
+                  elif character == "\\n":
+                      escaped.append("\\\\n")
+                  elif character == "\\r":
+                      escaped.append("\\\\r")
+                  elif character == "\\f":
+                      escaped.append("\\\\f")
+                  elif character in "=:#!" or (index == 0 and character == " "):
+                      escaped.append("\\\\" + character)
+                  elif codepoint < 0x20 or codepoint > 0x7e:
+                      encoded = character.encode("utf-16-be")
+                      for offset in range(0, len(encoded), 2):
+                          unit = int.from_bytes(encoded[offset:offset + 2], "big")
+                          escaped.append(f"\\\\u{unit:04x}")
+                  else:
+                      escaped.append(character)
+              return "".join(escaped)
+
+          values = {
+              "STORE_PASSWORD": os.environ["STORE_PASSWORD"],
+              "KEY_ALIAS": os.environ["KEY_ALIAS"],
+              "KEY_PASSWORD": os.environ["KEY_PASSWORD"],
+          }
+          content = "".join(f"{key}={escape_property(value)}\\n" for key, value in values.items())
+          Path("signing/signing.properties").write_text(content, encoding="ascii")
+          PY
+
+          chmod 600 signing/signing.keystore signing/signing.properties
+
+      - name: Assemble signed Free Release APK
+        run: ./gradlew :app:assembleFreeRelease
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: clio-free-release-signed
+          path: app/build/outputs/apk/free/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove signing material
+        if: always()
+        shell: bash
+        run: rm -rf signing

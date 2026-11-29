@@ -53,6 +53,7 @@ import de.clio.navigation.Navigator
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @ContributesTo(AppScope::class)
 interface MainActivityGraph {
@@ -84,12 +85,20 @@ class MainActivity : AppCompatActivity() {
   @Inject
   private lateinit var mediaScanTrigger: MediaScanTrigger
 
+  @Inject
+  private lateinit var externalAudioIntentHandler: ExternalAudioIntentHandler
+
+  private val pendingExternalAudioIntent = MutableStateFlow<Intent?>(null)
+
   private var isAppReady = false
 
   @OptIn(ExperimentalSharedTransitionApi::class)
   override fun onCreate(savedInstanceState: Bundle?) {
     rootGraphAs<MainActivityGraph>().inject(this)
     super.onCreate(savedInstanceState)
+    pendingExternalAudioIntent.value = intent.takeIf {
+      it.action == Intent.ACTION_VIEW && (it.data != null || it.clipData != null)
+    }
 
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
@@ -120,6 +129,23 @@ class MainActivity : AppCompatActivity() {
     setContent {
       @Suppress("UNCHECKED_CAST")
       val backStack = rememberNavBackStack(*startDestinationProvider(intent).toTypedArray()) as MutableList<Destination.Compose>
+      val externalIntent = pendingExternalAudioIntent.collectAsState().value
+      LaunchedEffect(externalIntent) {
+        val incomingIntent = externalIntent ?: return@LaunchedEffect
+        try {
+          val bookId = externalAudioIntentHandler.importFrom(incomingIntent)
+          if (bookId != null) {
+            backStack.clear()
+            backStack += Destination.BookOverview
+            backStack += Destination.Playback(bookId)
+          }
+        } catch (exception: Exception) {
+          Logger.w(exception, "Could not open the selected audio file")
+        } finally {
+          pendingExternalAudioIntent.value = null
+          setIntent(Intent(this@MainActivity, MainActivity::class.java))
+        }
+      }
       LaunchedEffect(backStack.last()) {
         analytics.screenView(backStack.last().trackingName)
       }
@@ -288,6 +314,9 @@ class MainActivity : AppCompatActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
+    if (intent.action == Intent.ACTION_VIEW && (intent.data != null || intent.clipData != null)) {
+      pendingExternalAudioIntent.value = intent
+    }
   }
 
   override fun onResume() {

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.io.File
 
 @ContributesBinding(AppScope::class)
 public class AudiobookFoldersImpl
@@ -43,8 +44,8 @@ internal constructor(
         dataStore(folderType).data.map { uris ->
           val persistedUris = persistedUriPermissions.persistedUris()
           val documentFiles = uris
-            .filter {
-              it in persistedUris
+            .filter { uri ->
+              uri in persistedUris || (folderType == FolderType.SingleFile && uri.isInternalImportedAudioFile())
             }
             .map { uri ->
               DocumentFileWithUri(
@@ -79,13 +80,15 @@ internal constructor(
     type: FolderType,
   ) {
     analytics.event("add_folder", mapOf("type" to type.name))
-    try {
-      context.contentResolver.takePersistableUriPermission(
-        uri,
-        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-      )
-    } catch (_: SecurityException) {
-      Logger.w("Could not release uri permission for $uri")
+    if (!uri.isInternalImportedAudioFile()) {
+      try {
+        context.contentResolver.takePersistableUriPermission(
+          uri,
+          Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+        )
+      } catch (_: SecurityException) {
+        Logger.w("Could not persist uri permission for $uri")
+      }
     }
     scope.launch {
       dataStore(type).updateData {
@@ -99,18 +102,38 @@ internal constructor(
     folderType: FolderType,
   ) {
     analytics.event("remove_folder", mapOf("type" to folderType.name))
-    try {
-      context.contentResolver.releasePersistableUriPermission(
-        uri,
-        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-      )
-    } catch (_: SecurityException) {
-      Logger.w("Could not release uri permission for $uri")
+    if (folderType == FolderType.SingleFile && uri.isInternalImportedAudioFile()) {
+      val importedFile = uri.path?.let(::File)
+      if (importedFile?.delete() != true) {
+        Logger.w("Could not delete imported audio file $uri")
+      }
+      importedFile?.parentFile?.delete()
+    } else {
+      try {
+        context.contentResolver.releasePersistableUriPermission(
+          uri,
+          Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+        )
+      } catch (_: SecurityException) {
+        Logger.w("Could not release uri permission for $uri")
+      }
     }
     scope.launch {
       dataStore(folderType).updateData { folders ->
         folders - uri
       }
+    }
+  }
+
+  private fun Uri.isInternalImportedAudioFile(): Boolean {
+    if (scheme != "file") return false
+    val filePath = path ?: return false
+    return try {
+      val importedDirectory = File(context.filesDir, "external-audio").canonicalPath + File.separator
+      val candidate = File(filePath).canonicalFile
+      candidate.isFile && candidate.path.startsWith(importedDirectory)
+    } catch (_: Exception) {
+      false
     }
   }
 

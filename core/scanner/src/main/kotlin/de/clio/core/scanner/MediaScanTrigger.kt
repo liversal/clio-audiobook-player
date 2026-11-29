@@ -40,6 +40,11 @@ internal constructor(
   )
   private var scanningJob: Job? = null
 
+  public suspend fun scanAndAwait(restartIfScanning: Boolean = false) {
+    scan(restartIfScanning)
+    scanningJob?.join()
+  }
+
   public fun scan(restartIfScanning: Boolean = false) {
     Logger.i("scanForFiles with restartIfScanning=$restartIfScanning")
     if (scanningJob?.isActive == true && !restartIfScanning) {

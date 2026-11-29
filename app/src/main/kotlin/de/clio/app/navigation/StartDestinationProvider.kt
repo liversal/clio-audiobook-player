@@ -29,6 +29,10 @@ class StartDestinationProvider(
 ) {
 
   operator fun invoke(intent: Intent): List<Destination.Compose> {
+    if (intent.action == Intent.ACTION_VIEW && (intent.data != null || intent.clipData != null)) {
+      return listOf(Destination.BookOverview)
+    }
+
     val (showOnboarding, openLastBookOnStartup, currentBookId) = runBlocking(Dispatchers.IO) {
       val onboardingDeferred = async { showOnboarding() }
       val openLastBookDeferred = async { openLastBookOnStartupStore.data.first() }
