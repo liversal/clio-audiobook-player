@@ -22,13 +22,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -133,22 +134,35 @@ internal fun ChapterSliderBar(
       .fillMaxWidth()
       .padding(horizontal = 16.dp),
   ) {
-    var localValue by remember { mutableFloatStateOf(0F) }
     val interactionSource = remember { MutableInteractionSource() }
     val dragging by interactionSource.collectIsDraggedAsState()
+    val playbackProgress = (playedTime / duration).toFloat().coerceIn(0F, 1F)
+    val currentOnSeek by rememberUpdatedState(onSeek)
+    val currentDuration by rememberUpdatedState(duration)
+    val sliderState = remember {
+      lateinit var state: SliderState
+      state = SliderState(
+        value = playbackProgress,
+        onValueChangeFinished = {
+          currentOnSeek(currentDuration * state.value.toDouble())
+        },
+      )
+      state
+    }
+
+    LaunchedEffect(playbackProgress, dragging) {
+      if (!dragging) {
+        sliderState.value = playbackProgress
+      }
+    }
 
     val currentDisplayTime = if (dragging) {
-      duration * localValue.toDouble()
+      duration * sliderState.value.toDouble()
     } else {
       playedTime
     }
 
-    val sliderValue = if (dragging) {
-      localValue
-    } else {
-      (playedTime / duration).toFloat()
-        .coerceIn(0F, 1F)
-    }
+    val sliderValue = if (dragging) sliderState.value else playbackProgress
 
 
     val currentTimeText = formatTime(currentDisplayTime.inWholeMilliseconds, duration.inWholeMilliseconds)
@@ -220,13 +234,7 @@ internal fun ChapterSliderBar(
           },
         interactionSource = interactionSource,
         enabled = enabled,
-        value = sliderValue,
-        onValueChange = {
-          localValue = it
-        },
-        onValueChangeFinished = {
-          onSeek(duration * localValue.toDouble())
-        },
+        state = sliderState,
         colors = SliderDefaults.colors(
           activeTrackColor = Color.Transparent,
           inactiveTrackColor = Color.Transparent,
