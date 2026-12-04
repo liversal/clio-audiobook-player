@@ -22,9 +22,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -150,6 +152,13 @@ internal fun ChapterSliderBar(
         .coerceIn(0F, 1F)
     }
 
+    val sliderState = remember { SliderState(value = sliderValue) }
+    LaunchedEffect(sliderValue, dragging) {
+      if (!dragging) {
+        sliderState.value = sliderValue
+      }
+    }
+
     val currentTimeText = formatTime(currentDisplayTime.inWholeMilliseconds, duration.inWholeMilliseconds)
     val totalDurationText = formatTime(duration.inWholeMilliseconds, duration.inWholeMilliseconds)
     val sliderContentDescription = stringResource(id = R.string.playback_seek_bar_content_description)
@@ -219,9 +228,10 @@ internal fun ChapterSliderBar(
           },
         interactionSource = interactionSource,
         enabled = enabled,
-        value = sliderValue,
+        state = sliderState,
         onValueChange = {
           localValue = it
+          sliderState.value = it
         },
         onValueChangeFinished = {
           onSeek(duration * localValue.toDouble())
