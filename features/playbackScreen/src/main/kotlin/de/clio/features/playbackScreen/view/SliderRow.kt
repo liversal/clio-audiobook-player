@@ -21,14 +21,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.clio.core.strings.R
 import de.clio.core.ui.formatTime
 import kotlin.time.Duration
 
@@ -56,8 +62,6 @@ internal fun SliderRow(
     MaterialTheme.colorScheme.primary
   }
 
-  var showTotalDuration by remember { mutableStateOf(false) }
-
   Column(
     modifier = Modifier
       .fillMaxWidth()
@@ -79,6 +83,18 @@ internal fun SliderRow(
       (playedTime / duration).toFloat()
         .coerceIn(0F, 1F)
     }
+
+    val currentTimeText = formatTime(currentDisplayTime.inWholeMilliseconds, duration.inWholeMilliseconds)
+    val totalDurationText = formatTime(duration.inWholeMilliseconds, duration.inWholeMilliseconds)
+    val sliderContentDescription = stringResource(id = R.string.playback_seek_bar_content_description)
+    val currentTimeContentDescription = stringResource(
+      id = R.string.playback_time_resume_content_description,
+      currentTimeText,
+    )
+    val totalDurationContentDescription = stringResource(
+      id = R.string.playback_time_total_content_description,
+      totalDurationText,
+    )
 
     Box(
       modifier = Modifier
@@ -122,7 +138,13 @@ internal fun SliderRow(
 
       // The actual slider on top, with transparent tracks and NO thumb
       Slider(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .semantics(mergeDescendants = true) {
+            contentDescription = sliderContentDescription
+            stateDescription = currentTimeText
+            role = Role.Slider
+          },
         interactionSource = interactionSource,
         enabled = enabled,
         value = sliderValue,
@@ -150,22 +172,23 @@ internal fun SliderRow(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-      // Left: Total elapsed
+      // Left: Playback resume time
       Text(
-        text = formatTime(currentDisplayTime.inWholeMilliseconds, duration.inWholeMilliseconds),
+        modifier = Modifier.semantics {
+          contentDescription = currentTimeContentDescription
+        },
+        text = currentTimeText,
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.SemiBold,
         color = labelColor,
       )
 
-      // Right: Remaining OR Total duration (Toggleable)
+      // Right: Total duration
       Text(
-        modifier = Modifier.clickable { showTotalDuration = !showTotalDuration },
-        text = if (showTotalDuration) {
-          formatTime(duration.inWholeMilliseconds, duration.inWholeMilliseconds)
-        } else {
-          "-${formatTime((duration - currentDisplayTime).inWholeMilliseconds, duration.inWholeMilliseconds)}"
+        modifier = Modifier.semantics {
+          contentDescription = totalDurationContentDescription
         },
+        text = totalDurationText,
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.SemiBold,
         color = labelColor,
