@@ -41,7 +41,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
@@ -242,7 +241,6 @@ internal fun ChapterSliderBar(
           .semantics(mergeDescendants = true) {
             contentDescription = sliderContentDescription
             stateDescription = currentTimeText
-            role = Role.Slider
             progressBarRangeInfo = ProgressBarRangeInfo(sliderValue, 0F..1F)
             setProgress { target ->
               if (!enabled) {
