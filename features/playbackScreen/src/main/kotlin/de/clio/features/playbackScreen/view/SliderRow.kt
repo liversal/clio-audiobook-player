@@ -1,7 +1,10 @@
 package de.clio.features.playbackScreen.view
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -13,25 +16,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,7 +44,6 @@ import de.clio.core.strings.R
 import de.clio.core.ui.formatTime
 import kotlin.time.Duration
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SliderRow(
   duration: Duration,
@@ -68,36 +72,23 @@ internal fun SliderRow(
       .fillMaxWidth()
       .padding(horizontal = 16.dp),
   ) {
+    val playbackProgress = (playedTime / duration).toFloat().coerceIn(0F, 1F)
+    var localValue by remember { mutableFloatStateOf(playbackProgress) }
+    var trackWidth by remember { mutableFloatStateOf(1F) }
     val interactionSource = remember { MutableInteractionSource() }
     val dragging by interactionSource.collectIsDraggedAsState()
-    val playbackProgress = (playedTime / duration).toFloat().coerceIn(0F, 1F)
-    val currentOnSeek by rememberUpdatedState(onSeek)
-    val currentDuration by rememberUpdatedState(duration)
-    val sliderState = remember {
-      lateinit var state: SliderState
-      state = SliderState(
-        value = playbackProgress,
-        onValueChangeFinished = {
-          currentOnSeek(currentDuration * state.value.toDouble())
-        },
-      )
-      state
-    }
 
     LaunchedEffect(playbackProgress, dragging) {
       if (!dragging) {
-        sliderState.value = playbackProgress
+        localValue = playbackProgress
       }
     }
 
-    val currentDisplayTime = if (dragging) {
-      duration * sliderState.value.toDouble()
-    } else {
-      playedTime
+    val currentDisplayTime = duration * localValue.toDouble()
+    val sliderValue = localValue
+    val dragState = rememberDraggableState { delta ->
+      localValue = (localValue + delta / trackWidth).coerceIn(0F, 1F)
     }
-
-    val sliderValue = if (dragging) sliderState.value else playbackProgress
-
 
     val currentTimeText = formatTime(currentDisplayTime.inWholeMilliseconds, duration.inWholeMilliseconds)
     val totalDurationText = formatTime(duration.inWholeMilliseconds, duration.inWholeMilliseconds)
@@ -152,25 +143,45 @@ internal fun SliderRow(
       }
 
       // The actual slider on top, with transparent tracks and NO thumb
-      Slider(
+      Box(
         modifier = Modifier
           .fillMaxWidth()
+          .fillMaxHeight()
+          .onSizeChanged { trackWidth = it.width.toFloat().coerceAtLeast(1F) }
+          .pointerInput(duration, enabled) {
+            detectTapGestures { offset ->
+              if (enabled) {
+                val value = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0F, 1F)
+                localValue = value
+                onSeek(duration * value.toDouble())
+              }
+            }
+          }
+          .draggable(
+            state = dragState,
+            orientation = Orientation.Horizontal,
+            enabled = enabled,
+            interactionSource = interactionSource,
+            onDragStopped = {
+              onSeek(duration * localValue.toDouble())
+            },
+          )
           .semantics(mergeDescendants = true) {
             contentDescription = sliderContentDescription
             stateDescription = currentTimeText
             role = Role.Slider
+            progressBarRangeInfo = ProgressBarRangeInfo(sliderValue, 0F..1F)
+            setProgress { target ->
+              if (!enabled) {
+                false
+              } else {
+                val value = target.coerceIn(0F, 1F)
+                localValue = value
+                onSeek(duration * value.toDouble())
+                true
+              }
+            }
           },
-        interactionSource = interactionSource,
-        enabled = enabled,
-        state = sliderState,
-        colors = SliderDefaults.colors(
-          activeTrackColor = Color.Transparent,
-          inactiveTrackColor = Color.Transparent,
-          disabledActiveTrackColor = Color.Transparent,
-          disabledInactiveTrackColor = Color.Transparent,
-          thumbColor = Color.Transparent, // Make default thumb transparent
-        ),
-        thumb = {}, // Remove the thumb entirely
       )
     }
 
