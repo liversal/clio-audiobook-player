@@ -35,8 +35,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.clio.core.strings.R
 import de.clio.core.ui.formatTime
 import de.clio.core.ui.icons.ClioIcons
 import kotlin.time.Duration
@@ -143,6 +150,18 @@ internal fun ChapterSliderBar(
         .coerceIn(0F, 1F)
     }
 
+    val currentTimeText = formatTime(currentDisplayTime.inWholeMilliseconds, duration.inWholeMilliseconds)
+    val totalDurationText = formatTime(duration.inWholeMilliseconds, duration.inWholeMilliseconds)
+    val sliderContentDescription = stringResource(id = R.string.playback_seek_bar_content_description)
+    val currentTimeContentDescription = stringResource(
+      id = R.string.playback_time_resume_content_description,
+      currentTimeText,
+    )
+    val totalDurationContentDescription = stringResource(
+      id = R.string.playback_time_total_content_description,
+      totalDurationText,
+    )
+
     val animatedProgress by animateFloatAsState(
       targetValue = sliderValue,
       animationSpec = tween(durationMillis = 150),
@@ -191,7 +210,13 @@ internal fun ChapterSliderBar(
       }
 
       Slider(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .semantics(mergeDescendants = true) {
+            contentDescription = sliderContentDescription
+            stateDescription = currentTimeText
+            role = Role.Slider
+          },
         interactionSource = interactionSource,
         enabled = enabled,
         value = sliderValue,
@@ -220,13 +245,19 @@ internal fun ChapterSliderBar(
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
       Text(
-        text = formatTime(currentDisplayTime.inWholeMilliseconds, duration.inWholeMilliseconds),
+        modifier = Modifier.semantics {
+          contentDescription = currentTimeContentDescription
+        },
+        text = currentTimeText,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Medium,
         color = labelColor,
       )
       Text(
-        text = "-${formatTime((duration - currentDisplayTime).inWholeMilliseconds, duration.inWholeMilliseconds)}",
+        modifier = Modifier.semantics {
+          contentDescription = totalDurationContentDescription
+        },
+        text = totalDurationText,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Medium,
         color = labelColor,
