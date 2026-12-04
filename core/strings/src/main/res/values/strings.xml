@@ -231,6 +231,12 @@
     <string name="playback.option.skip_silence">Skip Silence</string>
     <!-- Menu and dialog title for changing volume gain. -->
     <string name="playback.option.volume_boost">Volume boost</string>
+    <!-- Accessibility label for the playback position slider. -->
+    <string name="playback.seek_bar.content_description">Seek bar</string>
+    <!-- Accessibility label for the current playback position. -->
+    <string name="playback.time.resume.content_description">Playback resume time: %1$s</string>
+    <!-- Accessibility label for the full track duration. -->
+    <string name="playback.time.total.content_description">Total duration: %1$s</string>
     <!-- Label for remaining playback time. -->
     <string name="playback.time.remaining">Remaining</string>
     <!-- Title for the playback background style setting. -->
