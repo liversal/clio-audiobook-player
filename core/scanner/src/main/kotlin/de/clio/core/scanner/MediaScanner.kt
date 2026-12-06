@@ -69,7 +69,7 @@ internal class MediaScanner(
         .map { file ->
           async(Dispatchers.IO) {
             semaphore.withPermit {
-              scan(file)
+              scan(file, excludedBookIds)
             }
           }
         }
@@ -84,7 +84,7 @@ internal class MediaScanner(
       }
   }
 
-  private suspend fun scan(file: CachedDocumentFile) {
+  private suspend fun scan(file: CachedDocumentFile, excludedBookIds: Set<BookId>) {
     val parseResult = chapterParser.parse(file, excludedBookIds)
     val chapters = parseResult.chapters
     if (chapters.isEmpty()) return
