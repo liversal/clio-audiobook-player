@@ -21,17 +21,8 @@ internal fun DeleteBookDialog(
   onDismiss: () -> Unit,
   onConfirmDeletion: () -> Unit,
 ) {
-  val isMultiple = viewState.count > 1
-  val title = if (isMultiple) {
-    stringResource(StringsR.string.book_bulk_delete_dialog_title)
-  } else {
-    stringResource(StringsR.string.book_delete_dialog_title)
-  }
-  val message = if (isMultiple) {
-    stringResource(StringsR.string.book_bulk_delete_dialog_message, viewState.count)
-  } else {
-    stringResource(StringsR.string.book_delete_dialog_message)
-  }
+  val title = stringResource(StringsR.string.book_remove_from_library_dialog_title)
+  val message = stringResource(StringsR.string.book_remove_from_library_dialog_message, viewState.count)
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -46,7 +37,7 @@ internal fun DeleteBookDialog(
           contentColor = MaterialTheme.colorScheme.error,
         ),
       ) {
-        Text(stringResource(id = StringsR.string.common_action_delete))
+        Text(stringResource(id = StringsR.string.common_action_remove))
       }
     },
     dismissButton = {
@@ -60,8 +51,10 @@ internal fun DeleteBookDialog(
       Column {
         Text(message)
 
-        Spacer(modifier = Modifier.heightIn(8.dp))
-        Text(viewState.fileToDelete, style = MaterialTheme.typography.bodyLarge)
+        if (viewState.count == 1) {
+          Spacer(modifier = Modifier.heightIn(8.dp))
+          Text(viewState.fileToDelete, style = MaterialTheme.typography.bodyLarge)
+        }
       }
     },
   )
