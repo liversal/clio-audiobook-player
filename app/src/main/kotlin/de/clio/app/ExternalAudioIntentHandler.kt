@@ -41,6 +41,16 @@ class ExternalAudioIntentHandler(
 
     val sourceUri = intent.data ?: intent.clipData?.getItemAt(0)?.uri ?: return@withContext null
     val displayName = displayName(sourceUri) ?: sourceUri.lastPathSegment?.substringAfterLast('/')
+
+    if (sourceUri.scheme?.lowercase() == "http" || sourceUri.scheme?.lowercase() == "https") {
+      val bookId = mediaScanTrigger.importRemoteAudio(sourceUri, displayName)
+        ?: throw IOException("Clio could not read audio from $sourceUri")
+
+      currentBookStore.updateData { bookId }
+      playerController.play()
+      return@withContext bookId
+    }
+
     val nameExtension = displayName
       ?.substringAfterLast('.', missingDelimiterValue = "")
       ?.lowercase()

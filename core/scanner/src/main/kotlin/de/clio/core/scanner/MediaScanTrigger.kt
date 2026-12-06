@@ -1,8 +1,15 @@
 package de.clio.core.scanner
 
+import android.net.Uri
+import de.clio.core.data.BookId
+import de.clio.core.data.Chapter
+import de.clio.core.data.ChapterId
 import de.clio.core.data.folders.AudiobookFolders
 import de.clio.core.data.folders.FolderType
+import de.clio.core.data.repo.BookContentRepo
 import de.clio.core.data.repo.BookRepository
+import de.clio.core.data.repo.ChapterRepo
+import de.clio.core.data.resolveChapterName
 import de.clio.core.documentfile.CachedDocumentFile
 import de.clio.core.documentfile.CachedDocumentFileFactory
 import de.clio.core.logging.api.Logger
@@ -18,7 +25,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import java.time.Instant
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.measureTime
 
 @SingleIn(AppScope::class)
@@ -30,6 +39,10 @@ internal constructor(
   private val coverScanner: CoverScanner,
   private val bookRepo: BookRepository,
   private val documentFileFactory: CachedDocumentFileFactory,
+  private val chapterRepo: ChapterRepo,
+  private val contentRepo: BookContentRepo,
+  private val mediaAnalyzer: MediaAnalyzer,
+  private val bookParser: BookParser,
 ) {
 
   public val scannerActive: Flow<Boolean>
@@ -44,6 +57,44 @@ internal constructor(
     scan(restartIfScanning)
     scanningJob?.join()
   }
+
+  public suspend fun importRemoteAudio(uri: Uri, displayName: String? = null): BookId? =
+    withContext(Dispatchers.IO) {
+      val scheme = uri.scheme?.lowercase()
+      if (scheme != "http" && scheme != "https") return@withContext null
+
+      val baseFile = documentFileFactory.create(uri)
+      val sourceFile = object : CachedDocumentFile by baseFile {
+        override val name: String? = displayName?.substringAfterLast('/')
+          ?.takeIf { it.isNotBlank() }
+          ?: baseFile.name
+          ?: uri.lastPathSegment
+          ?: "Audio"
+        override val isFile: Boolean = true
+      }
+      val metadata = mediaAnalyzer.analyze(sourceFile) ?: return@withContext null
+      val chapterId = ChapterId(uri)
+      val chapter = Chapter(
+        id = chapterId,
+        name = resolveChapterName(
+          title = metadata.title,
+          album = metadata.album,
+          fileName = metadata.fileName,
+          author = metadata.artist,
+        ),
+        duration = metadata.duration,
+        fileLastModified = Instant.now(),
+        fileSize = sourceFile.length,
+        markData = metadata.chapters,
+      )
+      chapterRepo.put(chapter)
+
+      val content = bookParser.parseAndStore(listOf(chapter), sourceFile, metadata)
+      if (!content.isActive) {
+        contentRepo.put(content.copy(isActive = true))
+      }
+      content.id
+    }
 
   public fun scan(restartIfScanning: Boolean = false) {
     Logger.i("scanForFiles with restartIfScanning=$restartIfScanning")

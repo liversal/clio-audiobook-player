@@ -61,7 +61,12 @@ public class BookContentRepoImpl(private val dao: BookContentDao) : BookContentR
     cache
       .updateAndGet { contents ->
         contents!!.map { content ->
-          content.copy(isActive = content.id in ids)
+          val scheme = content.id.toUri().scheme
+          content.copy(
+            isActive = content.id in ids ||
+              scheme.equals("http", ignoreCase = true) ||
+              scheme.equals("https", ignoreCase = true),
+          )
         }
       }!!
       .forEach { dao.insert(it) }

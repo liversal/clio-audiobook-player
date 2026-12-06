@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.clio.core.data.BookContent
 import de.clio.core.data.BookId
 import de.clio.core.data.ChapterId
 import de.clio.core.data.folders.FolderType
@@ -23,11 +24,44 @@ import org.junit.runner.RunWith
 import java.io.Closeable
 import java.io.File
 import java.nio.file.Files
+import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @RunWith(AndroidJUnit4::class)
 class MediaScannerTest {
+
+  @Test
+  fun remoteBooksRemainActiveWhenScanningLocalFolders() = test {
+    val uri = "https://example.com/audio.mp3".toUri()
+    val id = BookId(uri)
+    val chapterId = ChapterId(uri)
+    bookContentRepo.put(
+      BookContent(
+        id = id,
+        playbackSpeed = 1F,
+        skipSilence = false,
+        isActive = true,
+        lastPlayedAt = Instant.EPOCH,
+        author = null,
+        name = "Remote audio",
+        addedAt = Instant.EPOCH,
+        chapters = listOf(chapterId),
+        currentChapter = chapterId,
+        positionInChapter = 0L,
+        cover = null,
+        gain = 0F,
+        genre = null,
+        narrator = null,
+        series = null,
+        part = null,
+      ),
+    )
+
+    scan()
+
+    assertEquals(true, bookContentRepo.get(id)?.isActive)
+  }
 
   @Test
   fun singleFileDeletion() = test {
