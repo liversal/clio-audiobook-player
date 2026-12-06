@@ -55,7 +55,7 @@ public class BookContentRepoImpl(private val dao: BookContentDao) : BookContentR
     return cache.value!!.find { it.id == id }
   }
 
-  override suspend fun setAllInactiveExcept(ids: List<BookId>) {
+  override suspend fun setAllInactiveExcept(ids: List<BookId>, excludedIds: Set<BookId>) {
     fillCache()
 
     cache
@@ -63,13 +63,20 @@ public class BookContentRepoImpl(private val dao: BookContentDao) : BookContentR
         contents!!.map { content ->
           val scheme = content.id.toUri().scheme
           content.copy(
-            isActive = content.id in ids ||
+            isActive = content.id !in excludedIds && (content.id in ids ||
               scheme.equals("http", ignoreCase = true) ||
-              scheme.equals("https", ignoreCase = true),
+              scheme.equals("https", ignoreCase = true)),
           )
         }
       }!!
       .forEach { dao.insert(it) }
+  }
+
+  override suspend fun setInactive(ids: Set<BookId>) {
+    if (ids.isEmpty()) return
+    fillCache()
+    cache.updateAndGet { contents -> contents!!.map { if (it.id in ids) it.copy(isActive = false) else it } }!!
+      .filter { it.id in ids }.forEach { dao.insert(it) }
   }
 
   override suspend fun put(content: BookContent) {
