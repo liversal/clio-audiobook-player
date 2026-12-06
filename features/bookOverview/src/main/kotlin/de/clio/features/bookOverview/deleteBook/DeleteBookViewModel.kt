@@ -1,11 +1,8 @@
 package de.clio.features.bookOverview.deleteBook
 
-import android.app.Application
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
-import androidx.documentfile.provider.DocumentFile
 import de.clio.core.data.BookId
-import de.clio.core.logging.api.Logger
 import de.clio.core.scanner.MediaScanTrigger
 import de.clio.features.bookOverview.bottomSheet.BottomSheetItem
 import de.clio.features.bookOverview.bottomSheet.BottomSheetItemViewModel
@@ -18,7 +15,6 @@ import kotlinx.coroutines.launch
 @SingleIn(BookOverviewScope::class)
 @ContributesIntoSet(BookOverviewScope::class)
 class DeleteBookViewModel(
-  private val application: Application,
   private val mediaScanTrigger: MediaScanTrigger,
 ) : BottomSheetItemViewModel {
 
@@ -91,12 +87,7 @@ class DeleteBookViewModel(
     if (state != null) {
       val callback = onDeletedCallback
       scope.launch {
-        state.ids.forEach { id ->
-          val uri = id.toUri()
-          val documentFile = DocumentFile.fromSingleUri(application, uri)
-          documentFile?.delete()
-        }
-        mediaScanTrigger.scan(restartIfScanning = true)
+        mediaScanTrigger.removeFromLibrary(state.ids)
         callback?.invoke()
       }
     }
