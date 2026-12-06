@@ -48,7 +48,7 @@ class ExternalAudioIntentHandler(
 
     if (sourceUri.scheme?.lowercase() == "http" || sourceUri.scheme?.lowercase() == "https") {
       val remoteDisplayName = preferredTitle?.let { it.withAudioExtension(displayName) } ?: displayName
-      val bookId = mediaScanTrigger.importRemoteAudio(sourceUri, remoteDisplayName)
+      val bookId = mediaScanTrigger.importRemoteAudio(sourceUri, remoteDisplayName, preferredTitle)
         ?: throw IOException("Clio could not read audio from $sourceUri")
 
       currentBookStore.updateData { bookId }
@@ -91,6 +91,9 @@ class ExternalAudioIntentHandler(
 
       if (bookRepository.get(bookId) == null) {
         throw IOException("Clio could not index the selected audio file: $sourceUri")
+      }
+      if (preferredTitle != null) {
+        mediaScanTrigger.renameBook(bookId, preferredTitle)
       }
 
       currentBookStore.updateData { bookId }
