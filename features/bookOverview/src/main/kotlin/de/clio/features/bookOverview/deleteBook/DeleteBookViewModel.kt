@@ -3,6 +3,7 @@ package de.clio.features.bookOverview.deleteBook
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import de.clio.core.data.BookId
+import de.clio.core.logging.api.Logger
 import de.clio.core.scanner.MediaScanTrigger
 import de.clio.features.bookOverview.bottomSheet.BottomSheetItem
 import de.clio.features.bookOverview.bottomSheet.BottomSheetItemViewModel
