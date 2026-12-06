@@ -23,7 +23,10 @@ internal class MediaScanner(
   private val deviceHasPermissionBug: DeviceHasStoragePermissionBug,
 ) {
 
-  suspend fun scan(folders: Map<FolderType, List<CachedDocumentFile>>, excludedBookIds: Set<BookId> = emptySet()) {
+  suspend fun scan(
+    folders: Map<FolderType, List<CachedDocumentFile>>,
+    excludedBookIds: Set<BookId> = emptySet(),
+  ) {
     val files = folders.flatMap { (folderType, files) ->
       when (folderType) {
         FolderType.SingleFile, FolderType.SingleFolder -> {
@@ -82,7 +85,7 @@ internal class MediaScanner(
   }
 
   private suspend fun scan(file: CachedDocumentFile) {
-    val parseResult = chapterParser.parse(file)
+    val parseResult = chapterParser.parse(file, excludedBookIds)
     val chapters = parseResult.chapters
     if (chapters.isEmpty()) return
 
