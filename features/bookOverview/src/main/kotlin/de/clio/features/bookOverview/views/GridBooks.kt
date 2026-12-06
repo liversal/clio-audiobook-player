@@ -138,7 +138,7 @@ internal fun GridBooks(
     }
     val allFilteredBooks = filteredBooksByCategory.values.flatMap { it.toList() }
 
-    if (inSelectionMode || !showNowPlaying) {
+    if (!inSelectionMode && !showNowPlaying) {
       item(
         span = { GridItemSpan(maxLineSpan) },
         key = "overview_header",
@@ -161,7 +161,7 @@ internal fun GridBooks(
           showActions = true,
         )
       }
-    } else {
+    } else if (!inSelectionMode && showNowPlaying) {
       item(
         span = { GridItemSpan(maxLineSpan) },
         key = "overview_now_playing",

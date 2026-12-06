@@ -91,41 +91,37 @@ internal fun QueueBooksList(
     verticalArrangement = Arrangement.spacedBy(12.dp),
     contentPadding = contentPadding,
   ) {
-    item(
-      key = "queue_header",
-      contentType = "header",
-    ) {
-      Column(modifier = Modifier.fillMaxWidth()) {
-        val allSelected = selectedBookIds.size == allBookIds.size && allBookIds.isNotEmpty()
-        Header(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
-          category = BookOverviewCategory.OVERVIEW,
-          selectedTab = selectedTab,
-          onTabSelect = onTabSelect,
-          queueCount = queueCount,
-          inSelectionMode = inSelectionMode,
-          selectedCount = selectedBookIds.size,
-          allSelected = allSelected,
-          onSelectAllClick = onSelectAllClick,
-          onDeleteSelectedClick = onDeleteSelectedClick,
-        )
-
-        if (currentBook != null && !inSelectionMode) {
-          NowPlayingSection(
-            book = currentBook,
-            onClick = { onBookClick(currentBook.id) },
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp),
+    if (!inSelectionMode) {
+      item(
+        key = "queue_header",
+        contentType = "header",
+      ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+          Header(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+            category = BookOverviewCategory.OVERVIEW,
+            selectedTab = selectedTab,
+            onTabSelect = onTabSelect,
+            queueCount = queueCount,
           )
-          if (currentBooks.isNotEmpty()) {
-            Text(
-              text = stringResource(StringsR.string.queue_next).uppercase(),
-              style = MaterialTheme.typography.labelMedium,
-              color = MaterialTheme.colorScheme.primary,
-              fontWeight = FontWeight.Bold,
-              modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 2.dp),
+
+          if (currentBook != null) {
+            NowPlayingSection(
+              book = currentBook,
+              onClick = { onBookClick(currentBook.id) },
+              modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp),
             )
+            if (currentBooks.isNotEmpty()) {
+              Text(
+                text = stringResource(StringsR.string.queue_next).uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 2.dp),
+              )
+            }
           }
         }
       }

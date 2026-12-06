@@ -356,6 +356,9 @@ internal fun BookOverview(
           onSettingsClick = onSettingsClick,
           onQueryChange = onSearchQueryChange,
           onGridColumnCountChange = onGridColumnCountChange,
+          onClearSelection = onClearSelection,
+          onSelectAllClick = onSelectAllClick,
+          onDeleteSelectedClick = onDeleteSelectedClick,
         )
       }
 

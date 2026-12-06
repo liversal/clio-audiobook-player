@@ -29,6 +29,9 @@ internal fun BookOverviewTopBar(
   onQueryChange: (String) -> Unit,
   modifier: Modifier = Modifier,
   onGridColumnCountChange: (Int) -> Unit = {},
+  onClearSelection: () -> Unit = {},
+  onSelectAllClick: () -> Unit = {},
+  onDeleteSelectedClick: () -> Unit = {},
 ) {
   Column(
     modifier = modifier
@@ -36,18 +39,31 @@ internal fun BookOverviewTopBar(
       .background(MaterialTheme.colorScheme.background)
       .padding(bottom = 8.dp),
   ) {
-    BookOverviewSearchBar(
-      query = viewState.searchQuery,
-      onQueryChange = onQueryChange,
-      onBookFolderClick = onBookFolderClick,
-      onSettingsClick = onSettingsClick,
-      showAddBookHint = viewState.showAddBookHint,
-      showFolderPickerIcon = viewState.showFolderPickerIcon,
-      showGridColumnsIcon = viewState.layoutMode == BookOverviewLayoutMode.Grid,
-      gridColumnCount = viewState.gridColumnCount,
-      onGridColumnCountChange = onGridColumnCountChange,
-      horizontalPadding = 8.dp,
-    )
+    if (viewState.inSelectionMode) {
+      SelectionTopBar(
+        selectedCount = viewState.selectedBookIds.size,
+        allSelected = viewState.selectedBookIds.size == viewState.allBookIds.size &&
+          viewState.allBookIds.isNotEmpty(),
+        onClearSelection = onClearSelection,
+        onSelectAllClick = onSelectAllClick,
+        onDeleteSelectedClick = onDeleteSelectedClick,
+        modifier = Modifier.fillMaxWidth(),
+        horizontalPadding = 8.dp,
+      )
+    } else {
+      BookOverviewSearchBar(
+        query = viewState.searchQuery,
+        onQueryChange = onQueryChange,
+        onBookFolderClick = onBookFolderClick,
+        onSettingsClick = onSettingsClick,
+        showAddBookHint = viewState.showAddBookHint,
+        showFolderPickerIcon = viewState.showFolderPickerIcon,
+        showGridColumnsIcon = viewState.layoutMode == BookOverviewLayoutMode.Grid,
+        gridColumnCount = viewState.gridColumnCount,
+        onGridColumnCountChange = onGridColumnCountChange,
+        horizontalPadding = 8.dp,
+      )
+    }
     var showLoading by remember { mutableStateOf(false) }
     LaunchedEffect(viewState.isLoading) {
       if (viewState.isLoading) {

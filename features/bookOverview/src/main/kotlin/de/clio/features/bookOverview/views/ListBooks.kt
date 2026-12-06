@@ -115,7 +115,7 @@ internal fun ListBooks(
     }
     val allFilteredBooks = filteredBooksByCategory.values.flatMap { it.toList() }
 
-    if (inSelectionMode || !showNowPlaying) {
+    if (!inSelectionMode && !showNowPlaying) {
       item(
         key = "overview_header",
         contentType = "header",
@@ -139,7 +139,7 @@ internal fun ListBooks(
           showActions = true,
         )
       }
-    } else {
+    } else if (!inSelectionMode && showNowPlaying) {
       item(
         key = "overview_now_playing",
         contentType = "now_playing",
