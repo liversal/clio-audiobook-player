@@ -194,7 +194,7 @@ class ExternalAudioIntentHandler(
       ?.substringAfterLast('.', missingDelimiterValue = "")
       ?.lowercase()
       ?.takeIf { it in supportedAudioExtensions }
-      ?: return "$this."
+      ?: return this
 
     val title = removeSuffixIgnoreCase(".$extension")
     return "$title.$extension"
