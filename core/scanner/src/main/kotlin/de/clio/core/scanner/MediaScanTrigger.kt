@@ -10,7 +10,6 @@ import de.clio.core.data.repo.BookContentRepo
 import de.clio.core.data.repo.BookRepository
 import de.clio.core.data.repo.ChapterRepo
 import de.clio.core.data.resolveChapterName
-import de.clio.core.documentfile.CachedDocumentFile
 import de.clio.core.documentfile.CachedDocumentFileFactory
 import de.clio.core.logging.api.Logger
 import dev.zacsweers.metro.AppScope
@@ -25,9 +24,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import java.time.Instant
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import kotlin.time.measureTime
 
 @SingleIn(AppScope::class)
@@ -58,8 +57,10 @@ internal constructor(
     scanningJob?.join()
   }
 
-  public suspend fun importRemoteAudio(uri: Uri, displayName: String? = null): BookId? =
-    withContext(Dispatchers.IO) {
+  public suspend fun importRemoteAudio(
+    uri: Uri,
+    displayName: String? = null,
+  ): BookId? = withContext(Dispatchers.IO) {
       val scheme = uri.scheme?.lowercase()
       if (scheme != "http" && scheme != "https") return@withContext null
 
