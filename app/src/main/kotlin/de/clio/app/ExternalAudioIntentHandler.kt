@@ -41,9 +41,14 @@ class ExternalAudioIntentHandler(
 
     val sourceUri = intent.data ?: intent.clipData?.getItemAt(0)?.uri ?: return@withContext null
     val displayName = displayName(sourceUri) ?: sourceUri.lastPathSegment?.substringAfterLast('/')
+    val preferredTitle = intent.getStringExtra(EXTRA_TITLE)
+      ?.trim()
+      ?.takeIf { it.isNotEmpty() }
+      ?.normalizeAudioTitle()
 
     if (sourceUri.scheme?.lowercase() == "http" || sourceUri.scheme?.lowercase() == "https") {
-      val bookId = mediaScanTrigger.importRemoteAudio(sourceUri, displayName)
+      val remoteDisplayName = preferredTitle?.let { it.withAudioExtension(displayName) } ?: displayName
+      val bookId = mediaScanTrigger.importRemoteAudio(sourceUri, remoteDisplayName)
         ?: throw IOException("Clio could not read audio from $sourceUri")
 
       currentBookStore.updateData { bookId }
@@ -73,7 +78,7 @@ class ExternalAudioIntentHandler(
         ?.takeIf { it in supportedAudioExtensions }
       ?: return@withContext null
 
-    val importedFile = copyIntoPrivateStorage(sourceUri, displayName, extension)
+    val importedFile = copyIntoPrivateStorage(sourceUri, displayName, extension, preferredTitle)
     val importedUri = importedFile.toUri()
     val bookId = BookId(importedUri)
 
@@ -123,6 +128,7 @@ class ExternalAudioIntentHandler(
     sourceUri: Uri,
     displayName: String?,
     extension: String,
+    preferredTitle: String?,
   ): File {
     val directory = File(context.filesDir, "external-audio")
     if (!directory.exists() && !directory.mkdirs()) {
@@ -130,12 +136,16 @@ class ExternalAudioIntentHandler(
     }
 
     val sourceHash = sourceUri.toString().toSha256()
-    val rawName = displayName?.substringAfterLast('/')
-    val nameWithoutExtension = rawName?.let { name ->
-      if (name.contains('.')) name.substringBeforeLast('.') else name
+    val rawName = preferredTitle ?: displayName?.substringAfterLast('/')
+    val nameWithoutExtension = if (preferredTitle != null) {
+      rawName?.removeSuffixIgnoreCase(".$extension")
+    } else {
+      rawName?.let { name ->
+        if (name.contains('.')) name.substringBeforeLast('.') else name
+      }
     }
     val sourceName = nameWithoutExtension
-      ?.replace(Regex("[\\/:*?\"<>|]"), "_")
+      ?.normalizeAudioTitle()
       ?.take(120)
       ?.ifBlank { "Audio" }
       ?: "Audio"
@@ -169,6 +179,32 @@ class ExternalAudioIntentHandler(
     }
   }
 
+  private fun String.normalizeAudioTitle(): String {
+    return replace(Regex("[\\/:*?\"<>|]"), "_")
+      .trim()
+      .take(120)
+      .ifBlank { "Audio" }
+  }
+
+  private fun String.withAudioExtension(sourceName: String?): String {
+    val extension = sourceName
+      ?.substringAfterLast('.', missingDelimiterValue = "")
+      ?.lowercase()
+      ?.takeIf { it in supportedAudioExtensions }
+      ?: return "$this."
+
+    val title = removeSuffixIgnoreCase(".$extension")
+    return "$title.$extension"
+  }
+
+  private fun String.removeSuffixIgnoreCase(suffix: String): String {
+    return if (endsWith(suffix, ignoreCase = true)) {
+      dropLast(suffix.length)
+    } else {
+      this
+    }
+  }
+
   private fun String.toSha256(): String {
     return MessageDigest.getInstance("SHA-256")
       .digest(toByteArray(Charsets.UTF_8))
@@ -176,6 +212,8 @@ class ExternalAudioIntentHandler(
   }
 
   private companion object {
+    const val EXTRA_TITLE = "title"
+
     val supportedAudioExtensions = setOf(
       "3gp",
       "aac",
