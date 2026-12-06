@@ -14,6 +14,8 @@
     <string name="book.delete.dialog.message">This will delete the files on your device.</string>
     <!-- Title for the delete-book confirmation dialog. -->
     <string name="book.delete.dialog.title">Delete Book</string>
+    <string name="book.remove_from_library.dialog.title">Remove from library</string>
+    <string name="book.remove_from_library.dialog.message">Remove %1$d selected book(s) from Clio's library? The original audio files will remain on your device.</string>
     <!-- Title showing count of selected books in multi-select mode. -->
     <string name="selection.title">%1$d selected</string>
     <!-- Title showing that all books are selected in multi-select mode. -->
