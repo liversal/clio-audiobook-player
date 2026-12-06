@@ -17,6 +17,12 @@ public interface AudiobookFolders {
     folderType: FolderType,
   )
 
+  public fun excludedFromLibrary(): Flow<Set<Uri>>
+
+  public suspend fun excludeFromLibrary(uris: Set<Uri>)
+
+  public suspend fun restoreToLibrary(uris: Set<Uri>)
+
   public suspend fun hasAnyFolders(): Boolean
 }
 
