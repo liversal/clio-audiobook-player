@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.asDeferred
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -127,6 +128,13 @@ class PlayerController(
 
   fun play() = executeAfterPrepare { controller ->
     controller.play()
+  }
+
+  suspend fun playAndAwait(): Boolean = withContext(Dispatchers.Main.immediate) {
+    val controller = awaitConnect() ?: return@withContext false
+    if (!maybePrepare(controller)) return@withContext false
+    controller.play()
+    true
   }
 
   fun playPause() = executeAfterPrepare { controller ->

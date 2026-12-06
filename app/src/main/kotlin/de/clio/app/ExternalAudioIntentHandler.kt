@@ -47,7 +47,9 @@ class ExternalAudioIntentHandler(
         ?: throw IOException("Clio could not read audio from $sourceUri")
 
       currentBookStore.updateData { bookId }
-      playerController.play()
+      if (!playerController.playAndAwait()) {
+        throw IOException("Clio could not start playback for $sourceUri")
+      }
       return@withContext bookId
     }
 
@@ -87,7 +89,9 @@ class ExternalAudioIntentHandler(
       }
 
       currentBookStore.updateData { bookId }
-      playerController.play()
+      if (!playerController.playAndAwait()) {
+        throw IOException("Clio could not start playback for $sourceUri")
+      }
       bookId
     } catch (exception: Exception) {
       audiobookFolders.remove(importedUri, FolderType.SingleFile)

@@ -134,7 +134,8 @@ class MainActivity : AppCompatActivity() {
         val incomingIntent = externalIntent ?: return@LaunchedEffect
         try {
           val bookId = externalAudioIntentHandler.importFrom(incomingIntent)
-          if (bookId != null) {
+          val backgroundPlayback = incomingIntent.getBooleanExtra(EXTRA_BACKGROUND_PLAYBACK, false)
+          if (bookId != null && !backgroundPlayback) {
             backStack.clear()
             backStack += Destination.BookOverview
             backStack += Destination.Playback(bookId)
@@ -144,6 +145,9 @@ class MainActivity : AppCompatActivity() {
         } finally {
           pendingExternalAudioIntent.value = null
           setIntent(Intent(this@MainActivity, MainActivity::class.java))
+          if (incomingIntent.getBooleanExtra(EXTRA_BACKGROUND_PLAYBACK, false)) {
+            moveTaskToBack(true)
+          }
         }
       }
       LaunchedEffect(backStack.last()) {
@@ -341,6 +345,7 @@ class MainActivity : AppCompatActivity() {
   companion object {
 
     const val NI_GO_TO_BOOK = "niGotoBook"
+    const val EXTRA_BACKGROUND_PLAYBACK = "de.clio.app.extra.BACKGROUND_PLAYBACK"
 
     fun goToBookIntent(context: Context) = Intent(context, MainActivity::class.java).apply {
       putExtra(NI_GO_TO_BOOK, true)
