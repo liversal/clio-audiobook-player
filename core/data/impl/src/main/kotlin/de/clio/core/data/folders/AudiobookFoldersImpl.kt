@@ -30,6 +30,8 @@ internal constructor(
   private val singleFileAudiobookFoldersStore: DataStore<Set<@JvmSuppressWildcards Uri>>,
   @AuthorAudiobookFoldersStore
   private val authorAudiobookFoldersStore: DataStore<Set<@JvmSuppressWildcards Uri>>,
+  @ExcludedAudiobookUrisStore
+  private val excludedAudiobookUrisStore: DataStore<Set<@JvmSuppressWildcards Uri>>,
   private val context: Context,
   private val cachedDocumentFileFactory: CachedDocumentFileFactory,
   private val analytics: Analytics,
@@ -91,6 +93,7 @@ internal constructor(
       }
     }
     scope.launch {
+      excludedAudiobookUrisStore.updateData { it - uri }
       dataStore(type).updateData {
         it + uri
       }
@@ -123,6 +126,16 @@ internal constructor(
         folders - uri
       }
     }
+  }
+
+  public override fun excludedFromLibrary(): Flow<Set<Uri>> = excludedAudiobookUrisStore.data
+
+  public override suspend fun excludeFromLibrary(uris: Set<Uri>) {
+    excludedAudiobookUrisStore.updateData { it + uris }
+  }
+
+  public override suspend fun restoreToLibrary(uris: Set<Uri>) {
+    excludedAudiobookUrisStore.updateData { it - uris }
   }
 
   private fun Uri.isInternalImportedAudioFile(): Boolean {
