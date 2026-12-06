@@ -63,46 +63,49 @@ internal constructor(
     displayName: String? = null,
     preferredTitle: String? = null,
   ): BookId? = withContext(Dispatchers.IO) {
-      val scheme = uri.scheme?.lowercase()
-      if (scheme != "http" && scheme != "https") return@withContext null
+    val scheme = uri.scheme?.lowercase()
+    if (scheme != "http" && scheme != "https") return@withContext null
 
-      val baseFile = documentFileFactory.create(uri)
-      val sourceFile = object : CachedDocumentFile by baseFile {
-        override val name: String? = displayName?.substringAfterLast('/')
-          ?.takeIf { it.isNotBlank() }
-          ?: baseFile.name
-          ?: uri.lastPathSegment
-          ?: "Audio"
-        override val isFile: Boolean = true
-      }
-      val analyzedMetadata = mediaAnalyzer.analyze(sourceFile) ?: return@withContext null
-      val metadata = preferredTitle?.let { title ->
-        analyzedMetadata.copy(album = title, title = title, fileName = title)
-      } ?: analyzedMetadata
-      val chapterId = ChapterId(uri)
-      val chapter = Chapter(
-        id = chapterId,
-        name = resolveChapterName(
-          title = metadata.title,
-          album = metadata.album,
-          fileName = metadata.fileName,
-          author = metadata.artist,
-        ),
-        duration = metadata.duration,
-        fileLastModified = Instant.now(),
-        fileSize = sourceFile.length,
-        markData = metadata.chapters,
-      )
-      chapterRepo.put(chapter)
-
-      val content = bookParser.parseAndStore(listOf(chapter), sourceFile, metadata)
-      if (!content.isActive) {
-        contentRepo.put(content.copy(isActive = true))
-      }
-      content.id
+    val baseFile = documentFileFactory.create(uri)
+    val sourceFile = object : CachedDocumentFile by baseFile {
+      override val name: String? = displayName?.substringAfterLast('/')
+        ?.takeIf { it.isNotBlank() }
+        ?: baseFile.name
+        ?: uri.lastPathSegment
+        ?: "Audio"
+      override val isFile: Boolean = true
     }
+    val analyzedMetadata = mediaAnalyzer.analyze(sourceFile) ?: return@withContext null
+    val metadata = preferredTitle?.let { title ->
+      analyzedMetadata.copy(album = title, title = title, fileName = title)
+    } ?: analyzedMetadata
+    val chapterId = ChapterId(uri)
+    val chapter = Chapter(
+      id = chapterId,
+      name = resolveChapterName(
+        title = metadata.title,
+        album = metadata.album,
+        fileName = metadata.fileName,
+        author = metadata.artist,
+      ),
+      duration = metadata.duration,
+      fileLastModified = Instant.now(),
+      fileSize = sourceFile.length,
+      markData = metadata.chapters,
+    )
+    chapterRepo.put(chapter)
 
-  public suspend fun renameBook(bookId: BookId, title: String) = withContext(Dispatchers.IO) {
+    val content = bookParser.parseAndStore(listOf(chapter), sourceFile, metadata)
+    if (!content.isActive) {
+      contentRepo.put(content.copy(isActive = true))
+    }
+    content.id
+  }
+
+  public suspend fun renameBook(
+    bookId: BookId,
+    title: String,
+  ): Unit = withContext(Dispatchers.IO) {
     val existing = contentRepo.get(bookId) ?: return@withContext
     contentRepo.put(existing.copy(name = title))
   }
