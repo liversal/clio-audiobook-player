@@ -23,7 +23,7 @@ internal class MediaScanner(
   private val deviceHasPermissionBug: DeviceHasStoragePermissionBug,
 ) {
 
-  suspend fun scan(folders: Map<FolderType, List<CachedDocumentFile>>) {
+  suspend fun scan(folders: Map<FolderType, List<CachedDocumentFile>>, excludedBookIds: Set<BookId> = emptySet()) {
     val files = folders.flatMap { (folderType, files) ->
       when (folderType) {
         FolderType.SingleFile, FolderType.SingleFolder -> {
@@ -48,9 +48,10 @@ internal class MediaScanner(
       }
     }
 
-    contentRepo.setAllInactiveExcept(files.map { BookId(it.uri) })
+    val visibleFiles = files.filterNot { BookId(it.uri) in excludedBookIds }
+    contentRepo.setAllInactiveExcept(visibleFiles.map { BookId(it.uri) }, excludedBookIds)
 
-    val probeFile = folders.values.flatten().findProbeFile()
+    val probeFile = visibleFiles.findProbeFile()
     if (probeFile != null) {
       if (deviceHasPermissionBug.checkForBugAndSet(probeFile)) {
         Logger.w("Device has permission bug, aborting scan! Probed $probeFile")
@@ -61,7 +62,7 @@ internal class MediaScanner(
     val concurrency = (Runtime.getRuntime().availableProcessors() * 2).coerceIn(4, 16)
     val semaphore = Semaphore(concurrency)
     coroutineScope {
-      files
+      visibleFiles
         .map { file ->
           async(Dispatchers.IO) {
             semaphore.withPermit {
