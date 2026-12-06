@@ -26,9 +26,14 @@ internal class ChapterParser(
   private val mediaAnalyzer: MediaAnalyzer,
 ) {
 
-  suspend fun parse(documentFile: CachedDocumentFile): ChapterParseResult = coroutineScope {
+  suspend fun parse(
+    documentFile: CachedDocumentFile,
+    excludedBookIds: Set<de.clio.core.data.BookId> = emptySet(),
+  ): ChapterParseResult = coroutineScope {
     fun collectAudioFiles(file: CachedDocumentFile): List<CachedDocumentFile> {
-      if (file.isAudioFile()) return listOf(file)
+      if (file.isAudioFile()) {
+        return if (de.clio.core.data.BookId(file.uri) in excludedBookIds) emptyList() else listOf(file)
+      }
       if (file.isDirectory) return file.children.flatMap { collectAudioFiles(it) }
       return emptyList()
     }
