@@ -1,5 +1,6 @@
 package de.clio.core.scanner
 
+import de.clio.core.data.BookId
 import de.clio.core.data.Chapter
 import de.clio.core.data.ChapterId
 import de.clio.core.data.isAudioFile
@@ -28,11 +29,14 @@ internal class ChapterParser(
 
   suspend fun parse(
     documentFile: CachedDocumentFile,
-    excludedBookIds: Set<de.clio.core.data.BookId> = emptySet(),
+    excludedBookIds: Set<BookId> = emptySet(),
   ): ChapterParseResult = coroutineScope {
+    if (BookId(documentFile.uri) in excludedBookIds) {
+      return@coroutineScope ChapterParseResult(emptyList(), null)
+    }
     fun collectAudioFiles(file: CachedDocumentFile): List<CachedDocumentFile> {
       if (file.isAudioFile()) {
-        return if (de.clio.core.data.BookId(file.uri) in excludedBookIds) emptyList() else listOf(file)
+        return if (BookId(file.uri) in excludedBookIds) emptyList() else listOf(file)
       }
       if (file.isDirectory) return file.children.flatMap { collectAudioFiles(it) }
       return emptyList()
