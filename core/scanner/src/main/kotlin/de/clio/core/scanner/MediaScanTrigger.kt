@@ -63,6 +63,7 @@ internal constructor(
     displayName: String? = null,
     preferredTitle: String? = null,
   ): BookId? = withContext(Dispatchers.IO) {
+    audiobookFolders.restoreToLibrary(setOf(uri))
     val scheme = uri.scheme?.lowercase()
     if (scheme != "http" && scheme != "https") return@withContext null
 
@@ -102,6 +103,12 @@ internal constructor(
     content.id
   }
 
+  public suspend fun removeFromLibrary(bookIds: Set<BookId>): Unit = withContext(Dispatchers.IO) {
+    if (bookIds.isEmpty()) return@withContext
+    audiobookFolders.excludeFromLibrary(bookIds.map { it.toUri() }.toSet())
+    contentRepo.setInactive(bookIds)
+  }
+
   public suspend fun renameBook(
     bookId: BookId,
     title: String,
@@ -129,7 +136,8 @@ internal constructor(
                 documentFileFactory.create(it.documentFile.uri)
               }
             }
-          scanner.scan(folders)
+          val excludedBookIds = audiobookFolders.excludedFromLibrary().first().map(::BookId).toSet()
+          scanner.scan(folders, excludedBookIds)
         }.also {
           Logger.i("scan took $it")
         }
