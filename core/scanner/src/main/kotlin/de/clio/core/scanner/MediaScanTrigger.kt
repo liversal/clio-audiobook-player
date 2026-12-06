@@ -10,6 +10,7 @@ import de.clio.core.data.repo.BookContentRepo
 import de.clio.core.data.repo.BookRepository
 import de.clio.core.data.repo.ChapterRepo
 import de.clio.core.data.resolveChapterName
+import de.clio.core.documentfile.CachedDocumentFile
 import de.clio.core.documentfile.CachedDocumentFileFactory
 import de.clio.core.logging.api.Logger
 import dev.zacsweers.metro.AppScope
