@@ -12,7 +12,9 @@ public interface BookContentRepo {
 
   public suspend fun get(id: BookId): BookContent?
 
-  public suspend fun setAllInactiveExcept(ids: List<BookId>)
+  public suspend fun setAllInactiveExcept(ids: List<BookId>, excludedIds: Set<BookId> = emptySet())
+
+  public suspend fun setInactive(ids: Set<BookId>)
 
   public suspend fun put(content: BookContent)
 }
