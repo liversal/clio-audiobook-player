@@ -1,4 +1,4 @@
-﻿package de.clio.core.scanner
+package de.clio.core.scanner
 
 import androidx.core.net.toFile
 import androidx.core.net.toUri
@@ -351,9 +351,12 @@ class MediaScannerTest {
 
     val scannedBooks = mutableListOf<BookId>()
 
-    override suspend fun setAllInactiveExcept(ids: List<BookId>) {
+    override suspend fun setAllInactiveExcept(
+      ids: List<BookId>,
+      excludedIds: Set<BookId>,
+    ) {
       scannedBooks += ids
-      delegate.setAllInactiveExcept(ids)
+      delegate.setAllInactiveExcept(ids, excludedIds)
     }
   }
 }

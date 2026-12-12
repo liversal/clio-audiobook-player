@@ -8,7 +8,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
@@ -37,13 +38,12 @@ public class BookRepositoryImpl(
   }
 
   override fun flow(): Flow<List<Book>> {
-    return contentRepo.flow()
-      .map { contents ->
-        contents.filter { it.isActive }
-          .mapNotNull { content ->
-            content.book()
-          }
-      }
+    return combine(contentRepo.flow(), chapterRepo.updates) { contents, _ ->
+      contents.filter { it.isActive }
+        .mapNotNull { content ->
+          content.book()
+        }
+    }.distinctUntilChanged()
   }
 
   override suspend fun all(): List<Book> {
@@ -53,8 +53,9 @@ public class BookRepositoryImpl(
   }
 
   override fun flow(id: BookId): Flow<Book?> {
-    return contentRepo.flow(id)
-      .map { it?.book() }
+    return combine(contentRepo.flow(id), chapterRepo.updates) { content, _ ->
+      content?.book()
+    }.distinctUntilChanged()
   }
 
   override fun getCached(id: BookId): Book? = cachedBooks[id]

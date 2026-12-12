@@ -1,4 +1,4 @@
-﻿package de.clio.core.scanner
+package de.clio.core.scanner
 
 import android.content.Context
 import android.net.Uri
@@ -27,6 +27,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.guava.await
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.milliseconds
 import android.media.MediaMetadataRetriever as AndroidMediaMetadataRetriever
 
 @Inject
@@ -34,38 +35,55 @@ internal class MediaAnalyzer(
   private val context: Context,
   private val mp4ChapterExtractor: Mp4ChapterExtractor,
   private val matroskaExtractorFactory: MatroskaMetaDataExtractor.Factory,
+  private val audioDurationCalculator: AudioDurationCalculator,
 ) {
 
   // we use a custom MediaSourceFactory because the default one for the
   // retriever also extracts the covers
   private val mediaSourceFactory = DefaultMediaSourceFactory(
     context,
-    DefaultExtractorsFactory(),
+    DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true),
   )
 
   suspend fun analyze(file: CachedDocumentFile): Metadata? {
     val builder = Metadata.Builder(file.nameWithoutExtension())
     val mediaInfo = retrieveMediaInfo(file.uri)
-      ?: return null
-    if (mediaInfo.duration <= Duration.ZERO) {
+
+    val fileType = FileTypes.inferFileTypeFromUri(file.uri)
+    val extension = (file.name ?: "").substringAfterLast(delimiter = ".", missingDelimiterValue = "").lowercase()
+    val exactDuration = when {
+      fileType == FileTypes.MP3 || extension == "mp3" || extension == "mpga" -> {
+        audioDurationCalculator.calculateMp3DurationMs(file.uri, file.length)?.milliseconds
+      }
+      fileType == FileTypes.ADTS || extension == "aac" -> {
+        audioDurationCalculator.calculateAdtsDurationMs(file.uri)?.milliseconds
+      }
+      else -> null
+    }
+
+    val duration = exactDuration?.takeIf { it > Duration.ZERO }
+      ?: mediaInfo?.duration?.takeIf { it > Duration.ZERO }
+      ?: retrieveNativeDuration(file.uri)?.takeIf { it > Duration.ZERO }
+    if (duration == null) {
       Logger.w("Duration is zero or negative for file: ${file.uri}")
       return null
     }
 
-    val trackGroups = mediaInfo.trackGroups
-    repeat(trackGroups.length) { trackGroupsIndex ->
-      val trackGroup = trackGroups[trackGroupsIndex]
-      if (trackGroup.type == C.TRACK_TYPE_AUDIO) {
-        repeat(trackGroup.length) { formatIndex ->
-          val format = trackGroup.getFormat(formatIndex)
-          format.metadata?.let { metadata ->
-            repeat(metadata.length()) { metadataIndex ->
-              when (val entry = metadata.get(metadataIndex)) {
-                is TextInformationFrame -> visitText(entry, builder)
-                is ChapterFrame -> visitChapter(entry, builder)
-                is VorbisComment -> visitVorbis(entry, builder)
-                is MdtaMetadataEntry -> visitMdta(entry, builder)
-                else -> Logger.d("Unknown metadata entry: $entry")
+    mediaInfo?.trackGroups?.let { trackGroups ->
+      repeat(trackGroups.length) { trackGroupsIndex ->
+        val trackGroup = trackGroups[trackGroupsIndex]
+        if (trackGroup.type == C.TRACK_TYPE_AUDIO) {
+          repeat(trackGroup.length) { formatIndex ->
+            val format = trackGroup.getFormat(formatIndex)
+            format.metadata?.let { metadata ->
+              repeat(metadata.length()) { metadataIndex ->
+                when (val entry = metadata.get(metadataIndex)) {
+                  is TextInformationFrame -> visitText(entry, builder)
+                  is ChapterFrame -> visitChapter(entry, builder)
+                  is VorbisComment -> visitVorbis(entry, builder)
+                  is MdtaMetadataEntry -> visitMdta(entry, builder)
+                  else -> Logger.d("Unknown metadata entry: $entry")
+                }
               }
             }
           }
@@ -73,8 +91,6 @@ internal class MediaAnalyzer(
       }
     }
 
-    val fileType = FileTypes.inferFileTypeFromUri(file.uri)
-    val extension = (file.name ?: "").substringAfterLast(delimiter = ".", missingDelimiterValue = "").lowercase()
     if (fileType == FileTypes.MP4 || extension == "mp4" || extension == "m4a" || extension == "m4b") {
       parseMp4Chapters(file, builder)
     }
@@ -86,7 +102,7 @@ internal class MediaAnalyzer(
       fillWithNativeRetriever(file.uri, builder)
     }
 
-    return builder.build(mediaInfo.duration)
+    return builder.build(duration)
   }
 
   private fun parseMatroskaMetaData(
@@ -219,6 +235,26 @@ internal class MediaAnalyzer(
       if (e is CancellationException) currentCoroutineContext().ensureActive()
       Logger.w(e, "Error retrieving media info")
       null
+    }
+  }
+
+  private fun retrieveNativeDuration(uri: Uri): Duration? {
+    val retriever = AndroidMediaMetadataRetriever()
+    return try {
+      retriever.setDataSource(context, uri)
+      retriever.extractMetadata(AndroidMediaMetadataRetriever.METADATA_KEY_DURATION)
+        ?.toLongOrNull()
+        ?.takeIf { it > 0L }
+        ?.milliseconds
+    } catch (e: Exception) {
+      Logger.d("AndroidMediaMetadataRetriever duration fallback failed for $uri: ${e.message}")
+      null
+    } finally {
+      try {
+        retriever.release()
+      } catch (e: Exception) {
+        Logger.v("Failed to release AndroidMediaMetadataRetriever: ${e.message}")
+      }
     }
   }
 

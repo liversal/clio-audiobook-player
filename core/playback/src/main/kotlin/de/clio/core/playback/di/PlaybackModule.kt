@@ -1,4 +1,4 @@
-﻿package de.clio.core.playback.di
+package de.clio.core.playback.di
 
 import android.content.Context
 import androidx.media3.common.AudioAttributes
@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp3.Mp3Extractor
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaLibraryService
 import de.clio.core.featureflag.FeatureFlag
@@ -41,6 +42,7 @@ interface PlaybackModule {
     val dataSourceFactory = DefaultDataSource.Factory(context)
     val extractorsFactory = DefaultExtractorsFactory()
       .setConstantBitrateSeekingEnabled(true)
+      .setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
     return DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
   }
 

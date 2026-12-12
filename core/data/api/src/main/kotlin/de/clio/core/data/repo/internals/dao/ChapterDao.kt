@@ -1,4 +1,4 @@
-﻿package de.clio.core.data.repo.internals.dao
+package de.clio.core.data.repo.internals.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -18,4 +18,7 @@ public interface ChapterDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   public suspend fun insert(chapter: Chapter)
+
+  @Query("DELETE FROM chapters2 WHERE id IN (:ids)")
+  public suspend fun delete(ids: List<ChapterId>)
 }

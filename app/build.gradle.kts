@@ -1,6 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
 import com.android.build.api.dsl.ManagedVirtualDevice
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import java.util.Properties
 
@@ -123,6 +124,14 @@ android {
 
   buildFeatures {
     buildConfig = true
+  }
+}
+
+extensions.configure<ApplicationAndroidComponentsExtension> {
+  beforeVariants(selector().withFlavor("distribution" to "play")) { variantBuilder ->
+    if (!playGoogleServicesJson.asFile.canRead()) {
+      variantBuilder.enable = false
+    }
   }
 }
 

@@ -105,8 +105,14 @@ internal constructor(
 
   public suspend fun removeFromLibrary(bookIds: Set<BookId>): Unit = withContext(Dispatchers.IO) {
     if (bookIds.isEmpty()) return@withContext
+    val chapterIds = bookIds.flatMap { bookId ->
+      contentRepo.get(bookId)?.chapters.orEmpty()
+    }
     audiobookFolders.excludeFromLibrary(bookIds.map { it.toUri() }.toSet())
     contentRepo.setInactive(bookIds)
+    if (chapterIds.isNotEmpty()) {
+      chapterRepo.delete(chapterIds)
+    }
   }
 
   public suspend fun renameBook(

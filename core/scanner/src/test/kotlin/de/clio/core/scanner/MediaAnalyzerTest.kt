@@ -1,4 +1,4 @@
-﻿package de.clio.core.scanner
+package de.clio.core.scanner
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,6 +50,9 @@ internal class MediaAnalyzerTest {
       chapterTrackProcessor = ChapterTrackProcessor(),
     ),
     matroskaExtractorFactory = MatroskaMetaDataExtractor.Factory(
+      context = ApplicationProvider.getApplicationContext(),
+    ),
+    audioDurationCalculator = AudioDurationCalculator(
       context = ApplicationProvider.getApplicationContext(),
     ),
   )

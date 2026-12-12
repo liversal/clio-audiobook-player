@@ -225,6 +225,7 @@ class ClioPlayer(
 
       val duration = player.duration.takeUnless { it == C.TIME_UNSET }
         ?.milliseconds
+        ?: player.currentMediaItem?.mediaMetadata?.durationMs?.milliseconds
         ?: return@launch
 
       if (newPosition > duration) {
@@ -288,6 +289,14 @@ class ClioPlayer(
         }
       }
     }
+  }
+
+  override fun getDuration(): Long {
+    val playerDuration = super.getDuration()
+    if (playerDuration != C.TIME_UNSET) {
+      return playerDuration
+    }
+    return currentMediaItem?.mediaMetadata?.durationMs ?: C.TIME_UNSET
   }
 
   override fun getPlaybackState(): Int = when (val state = super.getPlaybackState()) {
